@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sea Distance Calculator Pro</title>
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+    <div id="app">
+        <aside class="sidebar">
+            <header>
+                <h1>Sea Distance Pro</h1>
+                <p>Advanced Maritime Routing</p>
+                <button id="mobile-close-btn" class="mobile-close-btn hidden-desktop">&times;</button>
+            </header>
+
+            <div class="instruction" style="margin: 20px 20px 0 20px;">
+                Search for a Port/Vessel (e.g. "Rotterdam", "Sea Voyager") or click the map to set waypoints.
+            </div>
+
+            <div class="sidebar-scrollable">
+                <div class="waypoints">
+                    <div class="waypoint-card" id="card-origin">
+                        <div class="label">Origin <span class="dot origin-dot"></span></div>
+                        <div class="type-selector">
+                            <label><input type="radio" name="type-origin" value="map" checked> Map Point</label>
+                            <label><input type="radio" name="type-origin" value="port"> Port</label>
+                            <label><input type="radio" name="type-origin" value="vessel"> Vessel</label>
+                        </div>
+                        <div class="search-container hidden" id="container-origin">
+                            <div class="search-box">
+                                <input type="text" id="search-origin" placeholder="Search..." autocomplete="off">
+                                <div id="results-origin" class="search-results hidden"></div>
+                            </div>
+                            <div class="history-box">
+                                <div class="history-title">Last checked</div>
+                                <div id="history-origin" class="history-list"></div>
+                            </div>
+                        </div>
+                        <div id="origin-coords" class="coords">Not set (Click Map)</div>
+                    </div>
+
+                    <div class="waypoint-card" id="card-mid">
+                        <div class="label">Midpoint (Optional) <span class="dot mid-dot"></span></div>
+                        <div class="type-selector">
+                            <label><input type="radio" name="type-mid" value="map" checked> Map Point</label>
+                            <label><input type="radio" name="type-mid" value="port"> Port</label>
+                            <label><input type="radio" name="type-mid" value="vessel"> Vessel</label>
+                        </div>
+                        <div class="search-container hidden" id="container-mid">
+                            <div class="search-box">
+                                <input type="text" id="search-mid" placeholder="Search..." autocomplete="off">
+                                <div id="results-mid" class="search-results hidden"></div>
+                            </div>
+                            <div class="history-box">
+                                <div class="history-title">Last checked</div>
+                                <div id="history-mid" class="history-list"></div>
+                            </div>
+                        </div>
+                        <div id="mid-coords" class="coords">Not set</div>
+                    </div>
+
+                    <div class="waypoint-card" id="card-dest">
+                        <div class="label">Destination <span class="dot dest-dot"></span></div>
+                        <div class="type-selector">
+                            <label><input type="radio" name="type-dest" value="map" checked> Map Point</label>
+                            <label><input type="radio" name="type-dest" value="port"> Port</label>
+                            <label><input type="radio" name="type-dest" value="vessel"> Vessel</label>
+                        </div>
+                        <div class="search-container hidden" id="container-dest">
+                            <div class="search-box">
+                                <input type="text" id="search-dest" placeholder="Search..." autocomplete="off">
+                                <div id="results-dest" class="search-results hidden"></div>
+                            </div>
+                            <div class="history-box">
+                                <div class="history-title">Last checked</div>
+                                <div id="history-dest" class="history-list"></div>
+                            </div>
+                        </div>
+                        <div id="dest-coords" class="coords">Not set (Click Map)</div>
+                    </div>
+                </div>
+
+                <!-- Vessel Parameters -->
+                <div id="vessel-params-panel" class="weather-panel" style="margin-top: 15px; margin-bottom: 0;">
+                    <h3>Vessel Parameters</h3>
+                    <div class="form-group">
+                        <select id="vessel-class-select" class="vessel-select">
+                            <!-- Options populated via JS -->
+                        </select>
+                    </div>
+                    <div class="weather-row" style="align-items: center;">
+                        <label for="vessel-speed-input">Est. Speed (Knots)</label>
+                        <input type="number" id="vessel-speed-input" value="12.0" step="0.5" min="5"
+                            style="width: 80px; padding: 4px; text-align: right; background: rgba(0,0,0,0.2); border: 1px solid var(--border); color: var(--text-primary); border-radius: 4px;">
+                    </div>
+                    <div class="weather-row" style="align-items: center;">
+                        <label for="vessel-fuel-input">Est. Fuel (mt/day)</label>
+                        <input type="number" id="vessel-fuel-input" value="20.0" step="0.5" min="1"
+                            style="width: 80px; padding: 4px; text-align: right; background: rgba(0,0,0,0.2); border: 1px solid var(--border); color: var(--text-primary); border-radius: 4px;">
+                    </div>
+                </div>
+            </div> <!-- End Scrollable -->
+
+            <div class="sidebar-footer">
+                <div class="button-group">
+                    <button id="calculate-btn" class="primary-btn" disabled>Calculate Route</button>
+                    <button id="weather-btn" class="accent-btn hidden">Check Weather</button>
+                    <button id="clear-btn" class="secondary-btn">Clear</button>
+                </div>
+            </div>
+        </aside>
+
+        <main class="map-container">
+            <!-- Mobile Menu Toggle -->
+            <button id="mobile-menu-btn" class="mobile-menu-btn hidden-desktop">&#9776;</button>
+
+            <!-- Centered Floating Results Overlay -->
+            <div id="centered-results-wrapper" class="centered-results-wrapper hidden">
+                <div id="results-panel" class="results-panel">
+                    <h3>Voyage Estimation</h3>
+                    <div class="result-row">
+                        <span>Distance (NM)</span>
+                        <strong id="res-distance">--</strong>
+                    </div>
+                    <div class="result-row">
+                        <span>Base Voyage Time</span>
+                        <strong id="res-time">--</strong>
+                    </div>
+                    <div class="result-row">
+                        <span>Base Fuel (mt)</span>
+                        <strong id="res-fuel">--</strong>
+                    </div>
+                </div>
+
+                <div id="weather-panel" class="weather-panel hidden">
+                    <h3>Weather Impact</h3>
+                    <div id="weather-status" class="weather-row"
+                        style="margin-bottom: 10px; color: var(--text-secondary); text-align: center; border-bottom: 1px dashed var(--border); padding-bottom: 10px;">
+                        <!-- Populated by JS -->
+                    </div>
+                    <div class="result-row">
+                        <span>Avg Wave Height</span>
+                        <strong id="weather-wave">--</strong>
+                    </div>
+                    <div class="result-row">
+                        <span>Weather Adjustment</span>
+                        <strong id="weather-adj" style="color:var(--accent-red)">--</strong>
+                    </div>
+                    <div class="result-row"
+                        style="margin-top: 10px; border-top: 1px dashed var(--border); padding-top: 10px;">
+                        <span>Adjusted Time</span>
+                        <strong id="weather-time">--</strong>
+                    </div>
+                    <div class="result-row">
+                        <span>Adjusted Fuel</span>
+                        <strong id="weather-fuel">--</strong>
+                    </div>
+                </div>
+            </div>
+
+            <div id="map"></div>
+
+            <!-- Map Layers Panel -->
+            <div class="map-layers-panel">
+                <h4>Map Layers</h4>
+                <div class="layer-toggles">
+                    <label class="toggle-switch">
+                        <input type="checkbox" id="layer-ports-btn">
+                        <span class="slider"></span>
+                        <span class="label-text">All Ports</span>
+                    </label>
+                    <label class="toggle-switch">
+                        <input type="checkbox" id="layer-vessels-btn">
+                        <span class="slider"></span>
+                        <span class="label-text">Live Vessels</span>
+                    </label>
+                </div>
+            </div>
+
+            <!-- Custom Port Container -->
+            <div class="custom-port-container">
+                <button id="cp-toggle-panel-btn" class="icon-btn" title="Add Custom Port">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none"
+                        stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <line x1="12" y1="8" x2="12" y2="16"></line>
+                        <line x1="8" y1="12" x2="16" y2="12"></line>
+                    </svg>
+                    <span>New Port</span>
+                </button>
+
+                <!-- Custom Port Panel (Hidden by default) -->
+                <div id="custom-port-panel" class="custom-port-panel hidden">
+                    <h3>Add Custom Port</h3>
+                    <div class="form-group">
+                        <input type="text" id="cp-name" placeholder="Port Name" autocomplete="off">
+                    </div>
+                    <div class="form-group">
+                        <input type="text" id="cp-country" placeholder="Country" autocomplete="off">
+                    </div>
+                    <div class="cp-coords">
+                        Selected: <span id="cp-coords-display">None</span>
+                    </div>
+                    <div class="button-group cp-buttons">
+                        <button id="cp-select-map-btn" class="secondary-btn">Select on Map</button>
+                        <button id="cp-add-btn" class="primary-btn" disabled>Confirm Add</button>
+                    </div>
+                    <div id="cp-message" class="cp-message hidden"></div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+    <!-- Custom JS -->
+    <script src="main.js"></script>
+</body>
+
+</html>
